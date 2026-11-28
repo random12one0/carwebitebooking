@@ -28,7 +28,11 @@ const SUPABASE_URL = Deno.env.get("SUPABASE_URL");
 const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
 const supabase = createClient(SUPABASE_URL!, SUPABASE_SERVICE_ROLE_KEY!);
 
+const BOOKING_SMS_VERSION = "legacy-appointment-v1";
+
 interface BookingRequest {
+  sms_consent?: unknown;
+  sms_consent_version?: unknown;
   customer_name: string;
   customer_phone: string;
   customer_email: string;
@@ -73,7 +77,6 @@ Deno.serve(async (req) => {
 
   try {
     const bookingRequest: BookingRequest = await req.json();
-    console.log("Creating booking with data:", bookingRequest);
 
     // Validate required fields
     if (!bookingRequest.customer_name?.trim()) {
@@ -260,7 +263,7 @@ Deno.serve(async (req) => {
         .lte("start_date", bookingRequest.booking_date)
         .gte("end_date", bookingRequest.booking_date);
       if (blockErr) {
-        console.error("Blockout check failed:", blockErr);
+        console.error("Blockout check failed");
       } else {
         const hm = (t: string) => String(t).slice(0, 5);
         const jobStart = hm(startTime);
@@ -367,7 +370,7 @@ Deno.serve(async (req) => {
         .eq("booking_date", bookingRequest.booking_date)
         .neq("status", "cancelled");
       if (conflictErr) {
-        console.error("Booking-conflict check failed:", conflictErr);
+        console.error("Booking-conflict check failed");
       } else {
         const hm2 = (t: string) => String(t).slice(0, 5);
         const jobStart = hm2(startTime);
@@ -430,7 +433,7 @@ Deno.serve(async (req) => {
           if (adminRow) isOwnerTest = true;
         }
       } catch (ownerErr) {
-        console.error("Owner-token verification failed (treating as normal booking):", ownerErr);
+        console.error("Owner-token verification failed (treating as normal booking)");
         isOwnerTest = false;
       }
     }
@@ -493,7 +496,8 @@ Deno.serve(async (req) => {
       visitor_id: bookingRequest.visitor_id?.trim() || null,
     };
 
-    console.log("Inserting booking:", bookingData);
+    const captureSmsConsent = !isOwnerTest && bookingRequest.sms_consent === true
+      && bookingRequest.sms_consent_version === BOOKING_SMS_VERSION;
 
     let data;
     if (isOwnerTest) {
@@ -526,36 +530,39 @@ Deno.serve(async (req) => {
             },
           ]);
           if (customerError) {
-            console.error("Failed to create customer:", customerError);
+            console.error("Failed to create customer");
           } else {
             console.log("✅ Customer created automatically");
           }
         } else if (checkError) {
-          console.error("Error checking for existing customer:", checkError);
+          console.error("Error checking for existing customer");
         } else {
           console.log("Customer already exists");
         }
       } catch (customerCheckError) {
-        console.error("Customer check error:", customerCheckError);
+        console.error("Customer check error");
       }
 
       // Insert booking into database
-      const { data: inserted, error } = await supabase
-        .from("bookings")
-        .insert([bookingData])
-        .select()
-        .single();
+      const { data: inserted, error } = captureSmsConsent
+        ? await supabase.rpc("insert_legacy_checked_booking", {
+          p_row: bookingData, p_add_ons: bookingRequest.add_ons ?? [],
+        }).single()
+        : await supabase.from("bookings").insert([bookingData]).select().single();
 
       if (error) {
-        console.error("Supabase insert error:", error);
-        return new Response(JSON.stringify({ error: error.message, details: error }), {
-          status: 500,
+        console.error("Booking could not be saved");
+        return new Response(JSON.stringify({
+          error: error.code === "23505" ? "This appointment already exists. Check your confirmation email."
+            : "We could not save that booking. Please try again.",
+        }), {
+          status: error.code === "23505" ? 409 : 500,
           headers: { ...CORS_HEADERS, "Content-Type": "application/json" },
         });
       }
 
       data = inserted;
-      console.log("Booking created successfully:", data);
+      console.log("Booking created");
 
       // Bump the promo code's usage count now that it's actually been used on a
       // real booking. Best-effort — a failure here must not fail the booking,
@@ -566,13 +573,13 @@ Deno.serve(async (req) => {
           p_code: appliedPromoCode,
         });
         if (promoUsageError) {
-          console.error("Failed to increment promo usage:", promoUsageError);
+          console.error("Failed to increment promo usage");
         }
       }
     }
 
     // Insert add-ons if provided (skipped for owner previews — nothing persisted)
-    if (!isOwnerTest && bookingRequest.add_ons && bookingRequest.add_ons.length > 0 && data?.id) {
+    if (!isOwnerTest && !captureSmsConsent && bookingRequest.add_ons && bookingRequest.add_ons.length > 0 && data?.id) {
       const addOnRows = bookingRequest.add_ons.map((add_on_id) => ({
         booking_id: data.id,
         add_on_id,
@@ -924,10 +931,10 @@ Deno.serve(async (req) => {
       if (emailResponse.ok) {
         console.log("✅ Customer confirmation email sent successfully");
       } else {
-        console.error("❌ Failed to send customer email:", await emailResponse.text());
+        console.error("❌ Failed to send customer email");
       }
     } catch (emailError) {
-      console.error("❌ Customer email send error:", emailError);
+      console.error("❌ Customer email send error");
     }
 
     // Build a vCard (.vcf) for the customer so the owner can tap it in the email
@@ -980,10 +987,10 @@ Deno.serve(async (req) => {
       if (ownerEmailResponse.ok) {
         console.log("✅ Owner notification email sent successfully");
       } else {
-        console.error("❌ Failed to send owner email:", await ownerEmailResponse.text());
+        console.error("❌ Failed to send owner email");
       }
     } catch (ownerEmailError) {
-      console.error("❌ Owner email send error:", ownerEmailError);
+      console.error("❌ Owner email send error");
     }
 
     // Calendar event (optional; skipped for owner previews — nothing persisted).
@@ -1005,10 +1012,10 @@ Deno.serve(async (req) => {
       if (calendarResponse.ok) {
         console.log("Calendar event created");
       } else {
-        console.error("Failed to create calendar event:", await calendarResponse.text());
+        console.error("Failed to create calendar event");
       }
     } catch (calendarError) {
-      console.error("Calendar creation error:", calendarError);
+      console.error("Calendar creation error");
     }
 
     // Push notification (optional; skipped for owner previews — no point
@@ -1025,7 +1032,7 @@ Deno.serve(async (req) => {
         tag: `booking-${data.id}`,
       });
     } catch (pushError) {
-      console.error("Owner push send error:", pushError);
+      console.error("Owner push send error");
     }
 
     return new Response(JSON.stringify({
@@ -1038,7 +1045,7 @@ Deno.serve(async (req) => {
       headers: { ...CORS_HEADERS, "Content-Type": "application/json" },
     });
   } catch (err) {
-    console.error("Error in create-booking function:", err);
+    console.error("Error in create-booking function");
     return new Response(
       JSON.stringify({
         error: err instanceof Error ? err.message : "Unknown error",
