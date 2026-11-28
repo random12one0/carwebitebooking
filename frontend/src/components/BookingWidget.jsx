@@ -33,6 +33,8 @@ import { getVisitorId, getStoredCampaign, getOwnerAccessToken } from '@/lib/camp
 
 const SUPABASE_ANON_KEY = process.env.REACT_APP_SUPABASE_ANON_KEY;
 
+import { BOOKING_SMS_VERSION, SMS_BRAND, SMS_DISCLOSURES, SMS_PRIVACY, SMS_TERMS } from "./bookingSmsCopy";
+
 const BookingWidget = () => {
     // Add-ons state
     const [addOns, setAddOns] = useState([]);
@@ -53,6 +55,7 @@ const BookingWidget = () => {
     const [formData, setFormData] = useState({
       customerName: '',
       customerPhone: '',
+      smsConsent: false,
       customerEmail: '',
       customerAddress: '',
       serviceType: 'mobile',
@@ -483,6 +486,7 @@ const BookingWidget = () => {
       const bookingData = {
         customer_name: formData.customerName,
         customer_phone: formData.customerPhone,
+        ...(formData.smsConsent === true ? { sms_consent: true, sms_consent_version: BOOKING_SMS_VERSION } : {}),
         customer_email: formData.customerEmail,
         customer_address: formData.serviceType === 'mobile' ? formData.customerAddress : null,
         service_type: formData.serviceType,
@@ -1247,10 +1251,12 @@ const BookingWidget = () => {
                   </div>
 
                   <div>
-                    <Label className="text-gray-900 mb-1 block text-sm">Phone *</Label>
+                    <Label htmlFor="booking-phone" className="text-gray-900 mb-1 block text-sm">Phone *</Label>
                     <Input
+                      id="booking-phone"
+                      type="tel"
                       value={formData.customerPhone}
-                      onChange={(e) => setFormData({...formData, customerPhone: e.target.value})}
+                      onChange={(e) => setFormData({...formData, customerPhone: e.target.value, smsConsent: false})}
                       className="bg-white/90 border-border text-gray-900 focus:border-accent h-10 text-sm"
                       placeholder="(555) 123-4567"
                       autoComplete="tel"
@@ -1258,6 +1264,25 @@ const BookingWidget = () => {
                     {errors.customerPhone && (
                       <p className="text-xs text-red-500 mt-1">{errors.customerPhone}</p>
                     )}
+                  </div>
+                </div>
+
+                <div className="rounded-lg border border-border bg-white/90 p-3 text-gray-900">
+                  <label className="flex min-h-11 items-start gap-3 py-2 text-sm font-semibold">
+                    <input
+                      type="checkbox"
+                      name="sms_consent"
+                      checked={formData.smsConsent === true}
+                      onChange={(e) => setFormData({...formData, smsConsent: e.target.checked})}
+                      aria-describedby="booking-sms-disclosure"
+                      className="mt-1 h-4 w-4 shrink-0"
+                    />
+                    <span>Get appointment confirmations and reminders by text from {SMS_BRAND} (optional)</span>
+                  </label>
+                  <p id="booking-sms-disclosure" className="text-sm">{SMS_DISCLOSURES}</p>
+                  <div className="mt-1 flex flex-wrap gap-x-4 text-sm">
+                    <a href={SMS_PRIVACY} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center underline">SMS Privacy Policy</a>
+                    <a href={SMS_TERMS} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center underline">SMS Terms</a>
                   </div>
                 </div>
 

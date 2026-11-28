@@ -10,6 +10,8 @@ import Hero from "@/components/sections/Hero";
 import TrustBar from "@/components/sections/TrustBar";
 import Services from "@/components/sections/Services";
 import BookingWidget from "@/components/BookingWidget";
+import BookingSmsPolicy from "@/pages/BookingSmsPolicy";
+import { SMS_PRIVACY, SMS_TERMS } from "@/components/bookingSmsCopy";
 import ServiceOptions from "@/components/sections/ServiceOptions";
 import Gallery from "@/components/sections/Gallery";
 import Reviews from "@/components/sections/Reviews";
@@ -92,6 +94,8 @@ function App() {
       <BrowserRouter>
         <Routes>
           <Route path="/" element={<HomePage />} />
+          <Route path={SMS_PRIVACY} element={<BookingSmsPolicy privacy />} />
+          <Route path={SMS_TERMS} element={<BookingSmsPolicy />} />
           {/* Dedicated single-booking owner page — what a push notification tap
               opens, so it lands on one clean job page instead of the crowded
               dashboard. Registered before the /admin/* catch-all so this specific
