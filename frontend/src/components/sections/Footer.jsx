@@ -59,11 +59,11 @@ export const Footer = () => {
             <h4 className="font-semibold text-white mb-4">Contact</h4>
             <div className="space-y-3">
               <a 
-                href="tel:562-310-1075" 
+                href="tel:562-766-1201" 
                 className="flex items-center gap-3 text-primary-foreground/70 hover:text-white transition-colors duration-200"
               >
                 <Phone className="w-5 h-5 flex-shrink-0" />
-                <span className="text-sm">562-310-1075</span>
+                <span className="text-sm">562-766-1201</span>
               </a>
               <a 
                 href="mailto:andrewswashing@gmail.com" 

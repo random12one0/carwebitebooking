@@ -38,7 +38,7 @@ const SUPABASE_ANON_KEY = process.env.REACT_APP_SUPABASE_ANON_KEY;
 // Fallbacks if business_info can't be read (matches the site defaults).
 const FALLBACK_BRAND = "Andrew's Auto Detail & Car Wash";
 const FALLBACK_DROPOFF = '3538 Del Amo Blvd, Lakewood, CA';
-const FALLBACK_PHONE = '562-310-1075';
+const FALLBACK_PHONE = '562-766-1201';
 
 // Pretty label for a status ("no_show" -> "No Show").
 const statusLabel = (s) =>
